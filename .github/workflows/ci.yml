@@ -1,0 +1,46 @@
+# Pull-request CI: build the rulesets jar and run its checks (`mvn verify`).
+# Added by hugmesh-generator#954: this repo had no workflow that runs on a pull request, so a PR could
+# merge on review alone onto a main that does not build. Same shape as hugmesh-commons' ci.yml.
+#
+# Advisory today: required status checks cannot be set on this plan (branch protection answers 403 until
+# the plan changes), so a red check does not block a merge by itself. Read it before merging.
+#
+# GitHub-hosted `ubuntu-latest`, written literally: this runs on pull_request and the repository is public,
+# so it must never name a self-hosted runner (a fork's PR runs the fork's copy of this file).
+#
+# This is the first link of the net.hugmesh chain: pom.xml has no <parent> and no net.hugmesh dependency, so
+# Maven Central is enough and no token or settings file is needed. The repo has no Maven wrapper; the
+# runner's mvn is used, as in release.yml.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A superseded run is cancelled, so the check always reflects the latest commit.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Verify (mvn verify)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 25 (matches the release workflow)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Verify
+        run: mvn -B -ntp verify
